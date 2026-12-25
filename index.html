@@ -5,16 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ktabakanm</title>
 <style>
-  body { font-family: Arial, sans-serif; background: #f4f5f7; color: #111; margin: 0; padding: 30px 20px; }
+  body { font-family: Arial, Tahoma, sans-serif; background: #f4f5f7; color: #111; margin: 0; padding: 30px 20px; }
   .container { max-width: 1000px; margin: 0 auto; }
   header { text-align: center; margin-bottom: 40px; }
   h1 { margin: 0 0 8px; font-size: 32px; }
   .subtitle { color: #666; margin: 0; }
+
   .form-card { background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); max-width: 480px; margin: 0 auto 40px; }
   .field { margin-bottom: 16px; }
   label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
-  input[type=text], input[type=number], input[type=file] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; box-sizing: border-box; }
+  input[type=text], input[type=number], input[type=file], select {
+    width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px;
+    font-size: 15px; box-sizing: border-box; font-family: inherit;
+  }
   button { width: 100%; background: #4f46e5; color: #fff; border: none; padding: 12px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
+  button:hover { background: #4338ca; }
+
+  .section-title {
+    font-size: 24px; font-weight: bold; margin: 36px 0 16px;
+    padding-bottom: 8px; border-bottom: 2px solid #e2e8f0;
+    direction: rtl; text-align: right;
+  }
+  .section-title.english {
+    direction: ltr; text-align: left;
+  }
+
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
   .card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.08); position: relative; }
   .card img { width: 100%; height: 180px; object-fit: cover; display: block; }
@@ -36,13 +51,21 @@
 <div class="container">
   <header>
     <h1>Ktabakanm</h1>
-    <p class="subtitle">Curated collection of available items</p>
+    <p class="subtitle">کتێبخانەی کوردی، عەڕبی و ئینگلیزی</p>
   </header>
 
   <div id="adminForm" class="form-card hidden">
     <div class="field">
+      <label>Category / پۆل</label>
+      <select id="category">
+        <option value="kurdish">کتێبی کوردی</option>
+        <option value="arabic">کتێبی عەڕبی</option>
+        <option value="english">English Books</option>
+      </select>
+    </div>
+    <div class="field">
       <label>Product Name</label>
-      <input type="text" id="name" placeholder="e.g. Handmade Bag">
+      <input type="text" id="name" placeholder="ناوی کتێب">
     </div>
     <div class="field">
       <label>Price ($)</label>
@@ -55,7 +78,20 @@
     <button onclick="addProduct()">Upload Product</button>
   </div>
 
-  <div id="grid" class="grid"></div>
+  <div>
+    <div class="section-title">کتێبی کوردی</div>
+    <div id="grid-kurdish" class="grid"></div>
+  </div>
+
+  <div>
+    <div class="section-title">کتێبی عەڕبی</div>
+    <div id="grid-arabic" class="grid"></div>
+  </div>
+
+  <div>
+    <div class="section-title english">English Books</div>
+    <div id="grid-english" class="grid"></div>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -65,8 +101,6 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
 var BUCKET = "Ktabakanm";
 
 var client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-var params = new URLSearchParams(window.location.search);
 var isAdmin = params.get("admin") === "1";
 
 if (isAdmin) {
@@ -74,6 +108,7 @@ if (isAdmin) {
 }
 
 function addProduct() {
+  var category = document.getElementById("category").value;
   var name = document.getElementById("name").value.trim();
   var price = Number(document.getElementById("price").value);
   var file = document.getElementById("image").files[0];
@@ -88,7 +123,13 @@ function addProduct() {
     if (res1.error) { alert("Upload failed: " + res1.error.message); return; }
     var urlRes = client.storage.from(BUCKET).getPublicUrl(fileName);
     var publicUrl = urlRes.data.publicUrl;
-insert({ name: name, price: price, image_url: publicUrl }).then(function(res2) {
+
+    client.from("products").insert({
+      name: name,
+      price: price,
+      image_url: publicUrl,
+      category: category
+    }).then(function(res2) {
       if (res2.error) { alert("Save failed: " + res2.error.message); return; }
       document.getElementById("name").value = "";
       document.getElementById("price").value = "";
@@ -103,8 +144,6 @@ function deleteProduct(id, imageUrl) {
 
   client.from("products").delete().eq("id", id).then(function(res) {
     if (res.error) { alert("Delete failed: " + res.error.message); return; }
-
-    // Also remove image file from Storage
     var fileName = imageUrl.split("/").pop();
     client.storage.from(BUCKET).remove([fileName]).then(function() {
       loadProducts();
@@ -112,27 +151,55 @@ function deleteProduct(id, imageUrl) {
   });
 }
 
+function renderGrid(gridId, items) {
+  var grid = document.getElementById(gridId);
+  if (!items || items.length === 0) {
+    grid.innerHTML = "<div class='empty'>هیچ بەرهەمێک نییە</div>";
+    return;
+  }
+
+  var html = "";
+  for (var i = 0; i < items.length; i++) {
+    var p = items[i];
+    html += "<div class='card'>";
+    if (isAdmin) {
+      html += "<button class='delete-btn' onclick=\"deleteProduct(" + p.id + ", '" + p.image_url + "')\">×</button>";
+    }
+    html += "<img src='" + p.image_url + "'>";
+    html += "<div class='card-body'>";
+    html += "<p class='card-title'>" + escapeHtml(p.name) + "</p>";
+    html += "<p class='price'>$" + Number(p.price).toFixed(2) + "</p>";
+    html += "</div></div>";
+  }
+  grid.innerHTML = html;
+}
+
 function loadProducts() {
   client.from("products").select("*").order("created_at", { ascending: false }).then(function(res) {
-    var grid = document.getElementById("grid");
-    if (res.error) { grid.innerHTML = "<div class='empty'>Error: " + res.error.message + "</div>"; return; }
-    var data = res.data;
-    if (!data || data.length === 0) { grid.innerHTML = "<div class='empty'>No products yet.</div>"; return; }
-
-    var html = "";
-    for (var i = 0; i < data.length; i++) {
-      var p = data[i];
-      html += "<div class='card'>";
-      if (isAdmin) {
-        html += "<button class='delete-btn' onclick=\"deleteProduct(" + p.id + ", '" + p.image_url + "')\">×</button>";
-      }
-      html += "<img src='" + p.image_url + "'>";
-      html += "<div class='card-body'>";
-      html += "<p class='card-title'>" + escapeHtml(p.name) + "</p>";
-      html += "<p class='price'>$" + Number(p.price).toFixed(2) + "</p>";
-      html += "</div></div>";
+    if (res.error) {
+      document.getElementById("grid-kurdish").innerHTML = "<div class='empty'>Error: " + res.error.message + "</div>";
+      return;
     }
-    grid.innerHTML = html;
+
+    var data = res.data || [];
+    var kurdish = [];
+    var arabic = [];
+    var english = [];
+
+    for (var i = 0; i < data.length; i++) {
+      var c = data[i].category;
+      if (c === "arabic") {
+        arabic.push(data[i]);
+      } else if (c === "english") {
+        english.push(data[i]);
+      } else {
+        kurdish.push(data[i]);
+      }
+    }
+
+    renderGrid("grid-kurdish", kurdish);
+    renderGrid("grid-arabic", arabic);
+    renderGrid("grid-english", english);
   });
 }
 
@@ -146,5 +213,4 @@ loadProducts();
 </script>
 </body>
 </html>
-    
-    client.from("products").
+var params = new URLSearchParams(window.location.search);
