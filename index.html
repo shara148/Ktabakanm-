@@ -1,37 +1,13 @@
-getPublicUrl(fileName);
-    var publicUrl = urlRes.data.publicUrl;
-
-    client.from("products").insert({
-      name: name,
-      price: price,
-      image_url: publicUrl
-    }).then(function(res2) {
-      if (res2.error) {
-        alert("Save failed: " + res2.error.message);
-        return;
-      }
-      document.getElementById("name").value = "";
-      document.getElementById("price").value = "";
-      document.getElementById("image").value = "";
-      loadProducts();
-    });
+});
   });
 }
 
 function loadProducts() {
   client.from("products").select("*").order("created_at", { ascending: false }).then(function(res) {
     var grid = document.getElementById("grid");
-
-    if (res.error) {
-      grid.innerHTML = "<div class='empty'>Error: " + res.error.message + "</div>";
-      return;
-    }
-
+    if (res.error) { grid.innerHTML = "<div class='empty'>Error: " + res.error.message + "</div>"; return; }
     var data = res.data;
-    if (data === null || data.length === 0) {
-      grid.innerHTML = "<div class='empty'>No products yet.</div>";
-      return;
-    }
+    if (!data || data.length === 0) { grid.innerHTML = "<div class='empty'>No products yet.</div>"; return; }
 
     var html = "";
     for (var i = 0; i < data.length; i++) {
