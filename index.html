@@ -1,92 +1,59 @@
-<script>
-const SUPABASE_URL = "https://xfwimbejdqqiwgjwermf.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhmd2ltYmVqZHFxaXdnandlcm1mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxMzI2OTEsImV4cCI6MjExMzcwODY5MX0.Qi9dPPts2az4zroGG3ea6_WPFRihug-DzDlcazHw-Ww";
-const BUCKET = "Ktabakanm";
+getPublicUrl(fileName);
+    var publicUrl = urlRes.data.publicUrl;
 
-const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-const isAdmin = new URLSearchParams(window.location.search).get('admin') === '1';
-if (isAdmin) document.getElementById('adminForm').classList.remove('hidden');
-
-async function addProduct() {
-  const name = document.getElementById('name').value.trim();
-  const price = Number(document.getElementById('price').value);
-  const file = document.getElementById('image').files[0];
-
-  if (name === '') {
-    alert('Please enter a product name');
-    return;
-  }
-  if (price <= 0) {
-    alert('Please enter a valid price');
-    return;
-  }
-  if (file === undefined) {
-    alert('Please choose an image');
-    return;
-  }
-
-  const fileName = Date.now() + '-' + file.name.replace(/\s+/g, '-');
-
-  const res1 = await supabase.storage.from(BUCKET).upload(fileName, file);
-  if (res1.error) {
-    alert('Upload failed: ' + res1.error.message);
-    return;
-  }
-
-  const urlRes = supabase.storage.from(BUCKET).getPublicUrl(fileName);
-  const publicUrl = urlRes.data.publicUrl;
-
-  const res2 = await supabase.from('products').insert({
-    name: name,
-    price: price,
-    image_url: publicUrl
+    client.from("products").insert({
+      name: name,
+      price: price,
+      image_url: publicUrl
+    }).then(function(res2) {
+      if (res2.error) {
+        alert("Save failed: " + res2.error.message);
+        return;
+      }
+      document.getElementById("name").value = "";
+      document.getElementById("price").value = "";
+      document.getElementById("image").value = "";
+      loadProducts();
+    });
   });
-  if (res2.error) {
-    alert('Save failed: ' + res2.error.message);
-    return;
-  }
-
-  document.getElementById('name').value = '';
-  document.getElementById('price').value = '';
-  document.getElementById('image').value = '';
-  loadProducts();
 }
 
-async function loadProducts() {
-  const res = await supabase.from('products')
-    .select('*').order('created_at', { ascending: false });
+function loadProducts() {
+  client.from("products").select("*").order("created_at", { ascending: false }).then(function(res) {
+    var grid = document.getElementById("grid");
 
-  const grid = document.getElementById('grid');
-  if (res.error) {
-    grid.innerHTML = '<div class="empty">Error: ' + res.error.message + '</div>';
-    return;
-  }
+    if (res.error) {
+      grid.innerHTML = "<div class='empty'>Error: " + res.error.message + "</div>";
+      return;
+    }
 
-  const data = res.data;
-  if (data === null || data.length === 0) {
-    grid.innerHTML = '<div class="empty">No products yet.</div>';
-    return;
-  }
+    var data = res.data;
+    if (data === null || data.length === 0) {
+      grid.innerHTML = "<div class='empty'>No products yet.</div>";
+      return;
+    }
 
-  let html = '';
-  for (let i = 0; i < data.length; i++) {
-    const p = data[i];
-    html += '<div class="card">';
-    html += '<div class="card-image-wrap"><img src="' + p.image_url + '" alt="' + escapeHtml(p.name) + '"></div>';
-    html += '<div class="card-body">';
-    html += '<p class="card-title">' + escapeHtml(p.name) + '</p>';
-    html += '<span class="price-badge">$' + Number(p.price).toFixed(2) + '</span>';
-    html += '</div></div>';
-  }
-  grid.innerHTML = html;
+    var html = "";
+    for (var i = 0; i < data.length; i++) {
+      var p = data[i];
+      html += "<div class='card'>";
+      html += "<img src='" + p.image_url + "'>";
+      html += "<div class='card-body'>";
+      html += "<p class='card-title'>" + escapeHtml(p.name) + "</p>";
+      html += "<p class='price'>$" + Number(p.price).toFixed(2) + "</p>";
+      html += "</div></div>";
+    }
+    grid.innerHTML = html;
+  });
 }
 
 function escapeHtml(str) {
-  const div = document.createElement('div');
+  var div = document.createElement("div");
   div.textContent = str;
   return div.innerHTML;
 }
 
 loadProducts();
 </script>
+</body>
+</html>
